@@ -1,17 +1,39 @@
 const initDeck = () => {
   const STAGE_W = 1536, STAGE_H = 864;
+  const deckEl = document.querySelector(".deck");
+  const pad2 = (n) => (n < 10 ? "0" + n : String(n));
+  const toArr = (list) => Array.prototype.slice.call(list || []);
+  const setSvgMarkup = (svgEl, markup) => {
+    if (!svgEl) return;
+    try {
+      const doc = new DOMParser().parseFromString('<svg xmlns="http://www.w3.org/2000/svg">' + markup + "</svg>", "image/svg+xml");
+      const root = doc.documentElement;
+      if (root && root.nodeName === "svg" && !doc.querySelector("parsererror")) {
+        while (svgEl.firstChild) svgEl.removeChild(svgEl.firstChild);
+        while (root.firstChild) svgEl.appendChild(document.importNode(root.firstChild, true));
+        return;
+      }
+    } catch (e) {}
+    svgEl.innerHTML = markup;
+  };
   const fitDeckStage = () => {
     const w = window.innerWidth || document.documentElement.clientWidth || STAGE_W;
     const h = window.innerHeight || document.documentElement.clientHeight || STAGE_H;
     const scale = Math.min(w / STAGE_W, h / STAGE_H);
-    document.documentElement.style.setProperty("--deck-scale", scale.toFixed(5));
+    const s = scale.toFixed(5);
+    document.documentElement.style.setProperty("--deck-scale", s);
+    if (deckEl) {
+      const t = "translate(-50%, -50%) scale(" + s + ")";
+      deckEl.style.webkitTransform = t;
+      deckEl.style.transform = t;
+    }
   };
   fitDeckStage();
   window.addEventListener("resize", fitDeckStage);
   window.addEventListener("orientationchange", fitDeckStage);
   if (window.visualViewport) window.visualViewport.addEventListener("resize", fitDeckStage);
 
-  const slides = [...document.querySelectorAll(".slide")];
+  const slides = toArr(document.querySelectorAll(".slide"));
   const dotsEl = document.getElementById("dots");
   const prevBtn = document.getElementById("prevSlide");
   const nextBtn = document.getElementById("nextSlide");
@@ -23,7 +45,7 @@ const initDeck = () => {
     const b = document.createElement("button");
     b.setAttribute("aria-label", `Slide ${i + 1}`);
     b.addEventListener("click", () => go(i));
-    dotsEl.appendChild(b);
+    if (dotsEl) dotsEl.appendChild(b);
   });
 
   function onEnter(i) { if (slides[i] && slides[i].id === "problem") playGrid(); }
@@ -44,19 +66,19 @@ const initDeck = () => {
     sync();
   }
   const sync = () => {
-    [...dotsEl.children].forEach((d, i) => d.classList.toggle("on", i === cur));
+    if (dotsEl) toArr(dotsEl.children).forEach((d, i) => d.classList.toggle("on", i === cur));
     if (prevBtn) prevBtn.disabled = cur === 0;
     if (nextBtn) nextBtn.disabled = cur === slides.length - 1;
-    if (slideCountEl) slideCountEl.textContent = `${String(cur + 1).padStart(2, "0")} / ${String(slides.length).padStart(2, "0")}`;
+    if (slideCountEl) slideCountEl.textContent = `${pad2(cur + 1)} / ${pad2(slides.length)}`;
   };
   if (prevBtn) prevBtn.addEventListener("click", (e) => { e.stopPropagation(); go(cur - 1); });
   if (nextBtn) nextBtn.addEventListener("click", (e) => { e.stopPropagation(); go(cur + 1); });
   sync();
 
   document.addEventListener("keydown", (e) => {
-    if (e.target.tagName === "INPUT" && (e.key === "ArrowLeft" || e.key === "ArrowRight")) return;
-    if (["ArrowRight", "PageDown", " "].includes(e.key)) { e.preventDefault(); go(cur + 1); }
-    if (["ArrowLeft", "PageUp"].includes(e.key)) { e.preventDefault(); go(cur - 1); }
+    if (e.target && e.target.tagName === "INPUT" && (e.key === "ArrowLeft" || e.key === "ArrowRight")) return;
+    if (["ArrowRight", "PageDown", " "].indexOf(e.key) !== -1) { e.preventDefault(); go(cur + 1); }
+    if (["ArrowLeft", "PageUp"].indexOf(e.key) !== -1) { e.preventDefault(); go(cur - 1); }
   });
 
   /* ---------- 02 apple reveal ---------- */
@@ -64,11 +86,17 @@ const initDeck = () => {
   const topImg = document.getElementById("topImg");
   const divider = document.getElementById("divider");
   const reveal = () => {
+    if (!range || !topImg || !divider) return;
     const v = Number(range.value);
-    topImg.style.clipPath = `inset(0 ${100 - v}% 0 0)`;
+    const clip = `inset(0 ${100 - v}% 0 0)`;
+    topImg.style.webkitClipPath = clip;
+    topImg.style.clipPath = clip;
     divider.style.left = v + "%";
   };
-  range.addEventListener("input", reveal);
+  if (range) {
+    range.addEventListener("input", reveal);
+    range.addEventListener("change", reveal);
+  }
   reveal();
 
   /* ---------- 03 guava field: 3 of 20 guavas lost (15%) ---------- */
@@ -90,7 +118,7 @@ const initDeck = () => {
   }
   function resetGrid() {
     if (!guavaField) return;
-    [...guavaField.children].forEach((s) => s.classList.remove("lost"));
+    toArr(guavaField.children).forEach((s) => s.classList.remove("lost"));
   }
 
   /* ---------- 05 circuit ---------- */
@@ -157,7 +185,7 @@ const initDeck = () => {
       p.classList.toggle("hot", state.high);
     });
 
-    document.querySelectorAll(".wall").forEach((w) => {
+    toArr(document.querySelectorAll(".wall")).forEach((w) => {
       w.style.strokeDasharray = a > 0.4 ? "10 7" : "none";
       w.style.strokeOpacity = (1 - a * 0.5).toFixed(2);
     });
@@ -240,7 +268,7 @@ const initDeck = () => {
     },
   };
 
-  const litRows = [...document.querySelectorAll(".lit-row")];
+  const litRows = toArr(document.querySelectorAll(".lit-row"));
   litRows.forEach((btn) => {
     btn.addEventListener("click", () => {
       const k = btn.dataset.lit;
@@ -288,7 +316,7 @@ const initDeck = () => {
   function setPhasorFreq(freq) {
     const pt = PHASOR_DATA[freq];
     if (!pt) return;
-    Object.entries(phBtns).forEach(([k, btn]) => btn.classList.toggle("on", Number(k) === freq));
+    Object.keys(phBtns).forEach((k) => { const btn = phBtns[k]; if (btn) btn.classList.toggle("on", Number(k) === freq); });
 
     const ox = 205, oy = 58, scale = 15.0;
     const px = +(ox + pt.zp * scale).toFixed(1);
@@ -341,8 +369,9 @@ const initDeck = () => {
     $("phZmag").textContent = pt.zLbl;
   }
 
-  Object.entries(phBtns).forEach(([k, btn]) => {
-    btn.addEventListener("click", () => setPhasorFreq(Number(k)));
+  Object.keys(phBtns).forEach((k) => {
+    const btn = phBtns[k];
+    if (btn) btn.addEventListener("click", () => setPhasorFreq(Number(k)));
   });
 
   /* ---------- 11 tomato Cp & Rp infographic ---------- */
@@ -434,12 +463,12 @@ const initDeck = () => {
     $("t11CallT2").setAttribute("x", d.call.tx);
     $("t11CallT2").textContent = d.call.t2;
 
-    $("t11CpDots").innerHTML = cpPts.map((p, i) =>
+    setSvgMarkup($("t11CpDots"), cpPts.map((p, i) =>
       `<circle cx="${p[0]}" cy="${p[1]}" r="4.6" fill="#B94A2C" stroke="#FBF7F0" stroke-width="1.8" data-day="${i}"/>`
-    ).join("");
-    $("t11RpDots").innerHTML = rpPts.map((p, i) =>
+    ).join(""));
+    setSvgMarkup($("t11RpDots"), rpPts.map((p, i) =>
       `<circle cx="${p[0]}" cy="${p[1]}" r="4.6" fill="#3E5C47" stroke="#FBF7F0" stroke-width="1.8" data-day="${i}"/>`
-    ).join("");
+    ).join(""));
 
     const cWrap = $("t11Circles");
     cWrap.innerHTML = d.cp.map((v, i) => {
@@ -450,7 +479,7 @@ const initDeck = () => {
         <span class="t11-clbl">Day ${i + 1}</span>
       </div>`;
     }).join("");
-    cWrap.querySelectorAll(".t11-cday").forEach((el) => {
+    toArr(cWrap.querySelectorAll(".t11-cday")).forEach((el) => {
       el.addEventListener("mouseenter", () => { t11Day = Number(el.dataset.day); renderT11Tip(); });
       el.addEventListener("click", () => { t11Day = Number(el.dataset.day); renderT11Tip(); });
     });
@@ -462,7 +491,7 @@ const initDeck = () => {
     renderT11Tip();
   }
 
-  document.querySelectorAll(".t11-hit").forEach((r) => {
+  toArr(document.querySelectorAll(".t11-hit")).forEach((r) => {
     r.addEventListener("mouseenter", () => { t11Day = Number(r.dataset.day); renderT11Tip(); });
     r.addEventListener("click", () => { t11Day = Number(r.dataset.day); renderT11Tip(); });
   });
@@ -523,8 +552,8 @@ const initDeck = () => {
       out += `<rect class="t12-hit" data-day="${day}" x="${cx - 38}" y="24" width="76" height="256" fill="transparent" style="cursor:pointer;"/>`;
     });
 
-    svg.innerHTML = out;
-    svg.querySelectorAll(".t12-hit").forEach((el) => {
+    setSvgMarkup(svg, out);
+    toArr(svg.querySelectorAll(".t12-hit")).forEach((el) => {
       el.addEventListener("mouseenter", () => { t12ActiveDay = Number(el.dataset.day); updateT12State(); });
       el.addEventListener("click", () => { t12ActiveDay = Number(el.dataset.day); updateT12State(); });
     });
@@ -569,7 +598,7 @@ const initDeck = () => {
     out += `<text x="234" y="102" font-size="8.5" font-weight="600" fill="#3E5C47">Day 3 peak: −81.9°</text>`;
     out += `<text x="234" y="117" font-size="8.5" font-weight="600" fill="#6B5E54">Day 5 drops: −46.2°</text>`;
 
-    svg.innerHTML = out;
+    setSvgMarkup(svg, out);
   }
 
   function updateT12State() {
@@ -609,7 +638,7 @@ const initDeck = () => {
       const x = +(G13_X0 + (d.day / 11) * G13_SPAN).toFixed(1);
       const yCp = +(G13_BASE - (d.cp / maxCp) * G13_H).toFixed(1);
       const yRp = +(G13_BASE - (d.rp / maxRp) * G13_H).toFixed(1);
-      return { ...d, x, yCp, yRp };
+      return Object.assign({}, d, { x: x, yCp: yCp, yRp: yRp });
     });
 
     const cpPoly = pts.map((p, i) => `${i === 0 ? "M" : "L"} ${p.x} ${p.yCp}`).join(" ");
@@ -636,7 +665,7 @@ const initDeck = () => {
       out += `<rect class="g13-hit" data-i="${i}" x="${p.x - 28}" y="20" width="56" height="218" fill="transparent" style="cursor:pointer;"/>`;
     });
 
-    dyn.innerHTML = out;
+    setSvgMarkup(dyn, out);
     if (g13Idx === null) {
       $("g13Tip").style.opacity = "0";
     } else {
@@ -649,7 +678,7 @@ const initDeck = () => {
       $("g13Tip").style.opacity = "1";
     }
 
-    dyn.querySelectorAll(".g13-hit").forEach((el) => {
+    toArr(dyn.querySelectorAll(".g13-hit")).forEach((el) => {
       el.addEventListener("mouseenter", () => { g13Idx = Number(el.dataset.i); renderGrape13(); });
       el.addEventListener("click", () => { g13Idx = Number(el.dataset.i); renderGrape13(); });
     });
@@ -697,12 +726,12 @@ const initDeck = () => {
   function renderDispersion14(key) {
     const d = DISP_DATA[key];
     if (!d) return;
-    Object.entries(d14Btns).forEach(([k, btn]) => btn.classList.toggle("on", k === key));
+    Object.keys(d14Btns).forEach((k) => { const btn = d14Btns[k]; if (btn) btn.classList.toggle("on", k === key); });
     $("d14Sub").textContent = d.sub;
     $("d14RVals").innerHTML = d.summary;
 
     const xL = 142, xR = 442, yTop = 44, yBot = 268;
-    const yLog = (val) => +(yBot - (Math.log10(val) / 3) * (yBot - yTop)).toFixed(1);
+    const yLog = (val) => +(yBot - ((Math.log(val) / Math.LN10) / 3) * (yBot - yTop)).toFixed(1);
     const fyL = yLog(d.f1), fyR = yLog(d.f100);
     const ayL = yLog(d.a1), ayR = yLog(d.a100);
 
@@ -739,11 +768,12 @@ const initDeck = () => {
     out += `<text x="${xR + 10}" y="${ayR + 4}" text-anchor="start" font-size="9.5" font-weight="700" fill="#B94A2C">${d.a100.toFixed(1)} kΩ</text>`;
     out += `<text x="${xR + 10}" y="${fyR + 4}" text-anchor="start" font-size="9.5" font-weight="700" fill="#3E5C47">${d.f100.toFixed(2)} kΩ</text>`;
 
-    svg.innerHTML = out;
+    setSvgMarkup(svg, out);
   }
 
-  Object.entries(d14Btns).forEach(([k, btn]) => {
-    btn.addEventListener("click", () => renderDispersion14(k));
+  Object.keys(d14Btns).forEach((k) => {
+    const btn = d14Btns[k];
+    if (btn) btn.addEventListener("click", () => renderDispersion14(k));
   });
   $("d14RawBtn").addEventListener("click", () => {
     const showRaw = !$("d14RawView").classList.contains("on");
@@ -755,14 +785,14 @@ const initDeck = () => {
   renderDispersion14("grape");
 
   /* ---------- 15 cross-produce row spotlight ---------- */
-  document.querySelectorAll(".s-synth .syn-row").forEach((row) => {
+  toArr(document.querySelectorAll(".s-synth .syn-row")).forEach((row) => {
     row.addEventListener("click", () => {
       row.classList.toggle("pinned");
     });
   });
 
   /* ---------- 17 limitations -> roadmap spotlight rows ---------- */
-  document.querySelectorAll(".s-road19 .road-row").forEach((row) => {
+  toArr(document.querySelectorAll(".s-road19 .road-row")).forEach((row) => {
     row.addEventListener("click", () => {
       row.classList.toggle("pinned");
     });
